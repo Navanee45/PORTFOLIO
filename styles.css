@@ -115,9 +115,8 @@ h3 {
   position: fixed;
   inset: 0 0 auto;
   z-index: 100;
-  background: rgba(9, 11, 22, 0.9);
-  border-bottom: 1px solid var(--border);
-  backdrop-filter: blur(16px);
+  background: transparent;
+  border: 0;
 }
 .nav-container {
   display: flex;
@@ -129,6 +128,7 @@ h3 {
 .logo {
   font-size: 1.6rem;
   white-space: nowrap;
+  text-shadow: 0 2px 12px var(--bg);
 }
 .logo span {
   color: var(--accent);
@@ -145,6 +145,7 @@ h3 {
   font-size: 0.85rem;
   color: var(--muted);
   padding-block: 8px;
+  text-shadow: 0 2px 12px var(--bg);
 }
 .nav-link::after {
   content: "";
@@ -167,7 +168,7 @@ h3 {
 .hamburger {
   display: none;
   border: 1px solid var(--border);
-  background: var(--surface);
+  background: rgba(30, 26, 45, 0.85);
   padding: 12px;
   border-radius: 8px;
   cursor: pointer;
@@ -659,6 +660,11 @@ footer {
   }
   .js-enabled #primary-navigation.open {
     display: block;
+    padding: 8px 16px 12px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface);
+    box-shadow: 0 16px 32px rgba(0, 0, 0, 0.25);
   }
   .js-enabled .nav-links {
     flex-direction: column;

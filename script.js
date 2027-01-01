@@ -310,6 +310,7 @@ async function loadProjects() {
 loadProjects();
 
 const contactForm = document.getElementById("contact-form");
+const contactAccessKey = "7bcd4415-333e-4dc2-9266-c86e51580694";
 contactForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const button = contactForm.querySelector('button[type="submit"]');
@@ -319,10 +320,23 @@ contactForm.addEventListener("submit", async (event) => {
   try {
     const data = Object.fromEntries(new FormData(contactForm));
     if (location.hostname === "navanee45.github.io") {
-      const subject = encodeURIComponent(`Portfolio message from ${data.name}`);
-      const body = encodeURIComponent(`${data.message}\n\nFrom: ${data.name} <${data.email}>`);
-      window.location.href = `mailto:navaneethan4535@gmail.com?subject=${subject}&body=${body}`;
-      status.textContent = "Stay connected — your email app is ready. Press Send there to deliver your message.";
+      if (!contactAccessKey) throw new Error("Contact form is being connected. Please try again shortly.");
+      const response = await fetch("https://api.web3forms.com/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({
+          access_key: contactAccessKey,
+          name: data.name,
+          email: data.email,
+          message: data.message,
+          botcheck: Boolean(data.website),
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok || result.success !== true)
+        throw new Error(result.message || "Message could not be sent. Please try again.");
+      contactForm.reset();
+      status.textContent = "Stay connected — message sent. Thanks for reaching out!";
       return;
     }
     const response = await fetch("/api/contact", {

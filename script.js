@@ -251,12 +251,29 @@ function setupProjectCarousel(container) {
   updateControls();
 }
 
+// Keep the public portfolio populated when hosted on static GitHub Pages.
+const publishedProjects = [
+  { title: "APTLY", summary: "An AI-powered mock interview coach.", language: "Python", url: "https://github.com/Navanee45/APTLY" },
+  { title: "PacePilot", summary: "Smart deadline collision detection and task planning.", language: "Task planning", url: null },
+  { title: "UPI Safety Coach", summary: "An interactive fraud awareness prototype.", language: "Prototype", url: null },
+  { title: "Solar Backpack Charger", summary: "A portable solar charging concept.", language: "Concept", url: null },
+  { title: "WorkloadIQ", summary: "A workload management platform with project tracking, employee availability, risk detection, and AI recommendations.", language: "TypeScript", url: "https://github.com/Navanee45/AI_Product" },
+  { title: "CarbonX", summary: "A carbon credit verification platform combining document, geospatial, and satellite evidence.", language: "Python", url: "https://github.com/Navanee45/carbonx" },
+  { title: "Hospital Management System", summary: "An Oracle Database application with a Node.js and Express API and an interactive query console.", language: "JavaScript", url: "https://github.com/Navanee45/plsql" },
+];
+
 async function loadProjects() {
   const container = document.getElementById("github-projects");
   try {
-    const response = await fetch("/api/projects");
-    if (!response.ok) throw new Error("Projects unavailable");
-    const projects = await response.json();
+    let projects = publishedProjects;
+    if (location.hostname !== "navanee45.github.io") {
+      try {
+        const response = await fetch("/api/projects");
+        if (response.ok) projects = await response.json();
+      } catch (error) {
+        console.warn("Using published project list", error);
+      }
+    }
     container.querySelector(".projects-loading")?.remove();
     for (const [index, project] of projects.entries()) {
       const card = document.createElement("article");

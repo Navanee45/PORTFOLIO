@@ -7,7 +7,11 @@ async function startHeroScene() {
 
   let renderer;
   try {
-    const THREE = await import("/vendor/three.module.js");
+    // GitHub Pages serves this site as static files, so load the pinned browser
+    // module directly instead of relying on a local node_modules/vendor path.
+    const THREE = await import(
+      "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js"
+    );
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 30);
     camera.position.z = 8;

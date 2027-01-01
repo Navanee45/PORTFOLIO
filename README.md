@@ -48,8 +48,20 @@ data to an existing database, run `docker compose exec -T db psql -v ON_ERROR_ST
 This updates the four key project descriptions and ordering without removing messages.
 
 `GET /api/projects` supplies the project cards. `POST /api/contact` validates and
-stores a message; submitted messages have no public read endpoint. The contact form
-saves messages to the database, but it does not send email notifications. Read them
+stores a message; submitted messages have no public read endpoint. When SMTP is
+configured, the server emails each saved message to `navaneethan4535@gmail.com`.
+It retries unsent messages every 30 seconds and after new submissions. A successful
+form response means the message was saved; mail delivery may follow shortly after.
+
+For Docker Compose, copy `.env.example` to `.env` and fill in `SMTP_HOST`,
+`SMTP_PORT`, `SMTP_USER`, and `SMTP_PASSWORD` for your mail provider. Compose
+reads `.env` when it starts. For local `npm start`, set these environment variables
+in the shell before starting Node. Do not commit `.env`. If using a Gmail account
+for SMTP, use a Google app password with 2-Step Verification enabled
+([Google instructions](https://support.google.com/accounts/answer/185833))
+rather than the account password. Restart the web
+service after configuring SMTP. To check pending messages, query
+`contact_messages` where `emailed_at IS NULL`. Read messages
 locally with `docker compose exec db psql -U navport -d navport -c 'SELECT id, name,
 email, message, created_at FROM contact_messages ORDER BY created_at DESC;'`.
 

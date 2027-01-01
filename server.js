@@ -1,6 +1,7 @@
 const express = require("express");
 const path = require("node:path");
 const { Pool } = require("pg");
+const nodemailer = require("nodemailer");
 
 const app = express();
 const port = Number(process.env.PORT || 3000);
@@ -12,10 +13,69 @@ const pool = new Pool({
   max: 5,
   connectionTimeoutMillis: 3000,
 });
+const smtpPort = Number(process.env.SMTP_PORT || 587);
+const smtpConfigured = Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASSWORD);
+const mailer = smtpConfigured
+  ? nodemailer.createTransport({
+      host: process.env.SMTP_HOST,
+      port: smtpPort,
+      secure: smtpPort === 465,
+      requireTLS: smtpPort !== 465,
+      auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD },
+      connectionTimeout: 15000,
+      greetingTimeout: 15000,
+      socketTimeout: 15000,
+    })
+  : null;
+const notificationTo = process.env.CONTACT_NOTIFY_TO || "navaneethan4535@gmail.com";
 
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
   console.error("PORT must be an integer between 1 and 65535.");
   process.exit(1);
+}
+if (mailer && (!Number.isInteger(smtpPort) || smtpPort < 1 || smtpPort > 65535)) {
+  console.error("SMTP_PORT must be an integer between 1 and 65535.");
+  process.exit(1);
+}
+
+let sendingNotifications = false;
+async function deliverPendingNotifications() {
+  if (!mailer || sendingNotifications) return;
+  sendingNotifications = true;
+  try {
+    while (true) {
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        const { rows } = await client.query(
+          "SELECT id, name, email, message, created_at FROM contact_messages WHERE emailed_at IS NULL ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED",
+        );
+        if (!rows.length) {
+          await client.query("COMMIT");
+          break;
+        }
+        const item = rows[0];
+        await mailer.sendMail({
+          from: process.env.SMTP_FROM || process.env.SMTP_USER,
+          to: notificationTo,
+          replyTo: item.email,
+          subject: `New Navport contact message #${item.id}`,
+          text: `Name: ${item.name}\nEmail: ${item.email}\nReceived: ${item.created_at.toISOString()}\n\n${item.message}`,
+        });
+        await client.query("UPDATE contact_messages SET emailed_at = NOW() WHERE id = $1", [item.id]);
+        await client.query("COMMIT");
+      } catch (error) {
+        await client.query("ROLLBACK").catch(() => {});
+        throw error;
+      } finally {
+        client.release();
+      }
+    }
+  } catch (error) {
+    console.error("Unable to email contact messages:", error.message);
+  } finally {
+    sendingNotifications = false;
+  }
 }
 
 app.disable("x-powered-by");
@@ -74,6 +134,7 @@ app.post("/api/contact", async (req, res) => {
       [name.trim(), email.trim(), message.trim()],
     );
     recentMessages.set(key, now);
+    void deliverPendingNotifications();
     res.status(201).json({ status: "received" });
   } catch (error) {
     console.error("Unable to save message:", error.message);
@@ -104,7 +165,11 @@ app.use((_req, res) => res.status(404).type("text").send("Not found"));
 
 const server = app.listen(port, host, () => {
   console.log(`Navport running at http://localhost:${port}`);
+  if (!mailer) console.warn("Contact email is not configured; messages remain queued in PostgreSQL.");
+  else void deliverPendingNotifications();
 });
+const notificationTimer = setInterval(() => void deliverPendingNotifications(), 30000);
+notificationTimer.unref();
 server.on("error", (error) => {
   console.error(`Unable to start Navport: ${error.message}`);
   process.exit(1);
@@ -112,6 +177,7 @@ server.on("error", (error) => {
 
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.on(signal, () => {
+    clearInterval(notificationTimer);
     server.close(() => pool.end().finally(() => process.exit(0)));
     setTimeout(() => process.exit(1), 10000).unref();
   });

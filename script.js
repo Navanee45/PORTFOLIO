@@ -264,18 +264,17 @@ const publishedProjects = [
 
 async function loadProjects() {
   const container = document.getElementById("github-projects");
-  try {
-    let projects = publishedProjects;
-    if (location.hostname !== "navanee45.github.io") {
-      try {
-        const response = await fetch("/api/projects");
-        if (response.ok) projects = await response.json();
-      } catch (error) {
-        console.warn("Using published project list", error);
-      }
+  let projects = publishedProjects;
+  if (location.hostname !== "navanee45.github.io") {
+    try {
+      const response = await fetch("/api/projects");
+      if (response.ok) projects = await response.json();
+    } catch (error) {
+      console.warn("Using published project list", error);
     }
-    container.querySelector(".projects-loading")?.remove();
-    for (const [index, project] of projects.entries()) {
+  }
+  container.querySelector(".projects-loading")?.remove();
+  for (const [index, project] of projects.entries()) {
       const card = document.createElement("article");
       card.className = "tool-card";
       const number = document.createElement("span");
@@ -304,21 +303,9 @@ async function loadProjects() {
         label.textContent = "Project overview";
         card.append(label);
       }
-      container.append(card);
-    }
-    if (projects.length) setupProjectCarousel(container);
-  } catch {
-    const message = document.createElement("p");
-    message.className = "projects-loading";
-    message.append("Projects are temporarily unavailable. ");
-    const link = document.createElement("a");
-    link.href = "https://github.com/Navanee45";
-    link.className = "text-link";
-    link.textContent = "Visit my GitHub profile ↗";
-    message.append(link);
-    container.querySelector(".projects-loading")?.remove();
-    container.append(message);
+    container.append(card);
   }
+  if (projects.length) setupProjectCarousel(container);
 }
 loadProjects();
 
@@ -331,6 +318,13 @@ contactForm.addEventListener("submit", async (event) => {
   status.textContent = "Sending…";
   try {
     const data = Object.fromEntries(new FormData(contactForm));
+    if (location.hostname === "navanee45.github.io") {
+      const subject = encodeURIComponent(`Portfolio message from ${data.name}`);
+      const body = encodeURIComponent(`${data.message}\n\nFrom: ${data.name} <${data.email}>`);
+      window.location.href = `mailto:navaneethan4535@gmail.com?subject=${subject}&body=${body}`;
+      status.textContent = "Stay connected — your email app is ready. Press Send there to deliver your message.";
+      return;
+    }
     const response = await fetch("/api/contact", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -340,7 +334,7 @@ contactForm.addEventListener("submit", async (event) => {
     if (!response.ok)
       throw new Error(result.error || "Could not send the message.");
     contactForm.reset();
-    status.textContent = "Thanks. Your message was saved.";
+    status.textContent = "Stay connected — message sent. Thanks for reaching out!";
   } catch (error) {
     status.textContent = error.message;
   } finally {
